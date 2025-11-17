@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart City Dashboard - Real-time monitoring of transport, waste management, and air quality">
+    <title>Smart City Dashboard</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+     crossorigin=""/>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            margin: 0; 
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #f5f7fa;
+            color: #333;
+            overflow: hidden;
+        }
+
+        /* Logo and Header */
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1001;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .logo {
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        #header h1 {
+            font-size: 1.75rem;
+            margin: 0;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        /* City Selector Button */
+        #city-selector-btn {
+            padding: 0.75rem 1.5rem;
+            background: rgba(255,255,255,0.25);
+            border: 2px solid rgba(255,255,255,0.4);
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+        }
+
+        #city-selector-btn:hover {
+            background: rgba(255,255,255,0.35);
+            border-color: rgba(255,255,255,0.6);
+            transform: translateY(-2px);
+        }
+
+        #city-selector-btn.active {
+            background: white;
+            color: #667eea;
+        }
+
+        .header-btn {
+            padding: 0.6rem;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1.2rem;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.1);
+        }
+
+        .header-btn.active {
+            background: white;
+            color: #667eea;
+        }
+
+        /* City Grid Modal */
+        #city-grid-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        #city-grid-modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .city-grid-container {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 900px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .city-grid-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .city-grid-header h2 {
+            font-size: 1.75rem;
+            color: #333;
+            margin: 0;
+        }
+
+        .close-modal {
+            background: #f0f0f0;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5rem;
+            color: #666;
+            transition: all 0.2s ease;
+        }
+
+        .close-modal:hover {
+            background: #e0e0e0;
+            transform: rotate(90deg);
+        }
+
+        .city-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .city-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            padding: 1.5rem;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 3px solid transparent;
+            text-align: center;
+        }
+
+        .city-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            border-color: rgba(255,255,255,0.5);
+        }
+
+        .city-card.active {
+            border-color: white;
+            box-shadow: 0 0 0 4px rgba(255,255,255,0.3);
+        }
+
+        .city-card h3 {
+            font-size: 1.25rem;
+            margin: 0 0 0.5rem 0;
+            font-weight: 600;
+        }
+
+        .city-card p {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin: 0;
+        }
+
+        .city-card.all-cities {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        /* Status Bar */
+        #status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        #status-indicators {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4caf50;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        #last-update {
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        /* Map container */
+        #map-container {
+            flex-grow: 1;
+            position: relative;
+            background: #e0e0e0;
+        }
+
+        #map { 
+            height: 100%; 
+            width: 100%;
+        }
+        
+        /* Detail Panel */
+        #detail-panel {
+            display: none; 
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000; 
+            background: white;
+            padding: 1.5rem;
+            border-radius: 16px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+            width: 380px;
+            max-width: calc(100vw - 2rem);
+            max-height: calc(100vh - 8rem);
+            overflow-y: auto;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        #detail-panel h3 {
+            margin: 0 0 1rem 0;
+            font-size: 1.25rem;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        #detail-panel-content {
+            line-height: 1.8;
+            color: #555;
+        }
+
+        #detail-panel-content p {
+            margin: 0.75rem 0;
+            padding: 0.75rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        #detail-panel-content strong {
+            color: #333;
+            display: inline-block;
+            min-width: 120px;
+        }
+
+        #close-panel {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.5rem;
+            color: #999;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            background: #f0f0f0;
+        }
+
+        #close-panel:hover {
+            background: #e0e0e0;
+            color: #333;
+            transform: rotate(90deg);
+        }
+        
+        /* Loading Spinner */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Graph Container */
+        #graph-container {
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        #graph-container canvas {
+            max-height: 300px;
+        }
+
+        /* Error Message */
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            border-left: 4px solid #c33;
+        }
+
+        /* Current City Badge */
+        #current-city-badge {
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.2);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: none;
+        }
+
+        #current-city-badge.show {
+            display: block;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            #header {
+                padding: 1rem;
+            }
+
+            #header h1 {
+                font-size: 1.5rem;
+            }
+
+            .logo {
+                width: 40px;
+                height: 40px;
+                font-size: 24px;
+            }
+
+            #status-bar {
+                padding: 0.75rem 1rem;
+                font-size: 0.85rem;
+            }
+
+            #status-indicators {
+                gap: 1rem;
+            }
+
+            #detail-panel {
+                width: calc(100vw - 2rem);
+                right: 1rem;
+                left: 1rem;
+                max-width: none;
+            }
+
+            .city-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            .city-grid-container {
+                padding: 1.5rem;
+            }
+        }
+
+        /* AQI Color Indicators */
+        .aqi-good { color: #4caf50; }
+        .aqi-moderate { color: #ffc107; }
+        .aqi-unhealthy { color: #ff9800; }
+        .aqi-very-unhealthy { color: #f44336; }
+        .aqi-hazardous { color: #9c27b0; }
+
+        /* Fill Level Indicators */
+        .fill-level {
+            display: inline-block;
+            padding: 0.35rem 0.85rem;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .fill-high {
+            background: #fee;
+            color: #c33;
+        }
+
+        .fill-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .fill-low {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+        }
+
+        .modal-content.large {
+            max-width: 700px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+
+        .modal-body {
+            margin-top: 1rem;
+        }
+
+        /* Statistics Panel */
+        .side-panel {
+            position: fixed;
+            top: 0;
+            right: -400px;
+            width: 380px;
+            height: 100vh;
+            background: white;
+            box-shadow: -4px 0 20px rgba(0,0,0,0.15);
+            z-index: 1500;
+            transition: right 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .side-panel.show {
+            right: 0;
+        }
+
+        .panel-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .panel-header h2 {
+            margin: 0;
+            font-size: 1.25rem;
+        }
+
+        .close-panel-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .close-panel-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: rotate(90deg);
+        }
+
+        .panel-body {
+            padding: 1.5rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: transform 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-card.highlight {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            color: white;
+        }
+
+        .stat-icon {
+            font-size: 2.5rem;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-top: 0.25rem;
+        }
+
+        /* Quick Filters */
+        #quick-filters {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 0.5rem;
+            background: white;
+            padding: 0.75rem;
+            border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+
+        .filter-btn {
+            padding: 0.6rem 1.2rem;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .filter-btn:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+
+        .filter-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+
+        /* Search */
+        #search-input {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        #search-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #search-results {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .search-result-item {
+            padding: 1rem;
+            border-bottom: 1px solid #e0e0e0;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .search-result-item:hover {
+            background: #f5f7fa;
+        }
+
+        /* Notifications */
+        #notifications-container {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .notification {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            min-width: 300px;
+            animation: slideInRight 0.3s ease;
+            border-left: 4px solid #667eea;
+        }
+
+        .notification.success {
+            border-left-color: #4caf50;
+        }
+
+        .notification.warning {
+            border-left-color: #ff9800;
+        }
+
+        .notification.error {
+            border-left-color: #f44336;
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Action Buttons */
+        .action-btn {
+            padding: 0.5rem 1rem;
+            background: #f0f0f0;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .action-btn:hover {
+            background: #e0e0e0;
+            transform: translateY(-1px);
+        }
+
+        #status-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        /* Shortcuts */
+        .shortcut-list {
+            margin: 1rem 0;
+        }
+
+        .shortcut-item {
+            padding: 0.75rem;
+            background: #f5f7fa;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        kbd {
+            background: #333;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .feature-list li {
+            padding: 0.75rem;
+            border-left: 3px solid #667eea;
+            margin-bottom: 0.5rem;
+            background: #f5f7fa;
+            border-radius: 4px;
+        }
+
+        /* Dark Mode */
+        body.dark-mode {
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+
+        body.dark-mode #header {
+            background: linear-gradient(135deg, #2d2d2d 0%, #1a1a1a 100%);
+        }
+
+        body.dark-mode #status-bar,
+        body.dark-mode .modal-content,
+        body.dark-mode .side-panel,
+        body.dark-mode #detail-panel {
+            background: #2d2d2d;
+            color: #e0e0e0;
+        }
+
+        body.dark-mode .stat-card {
+            background: linear-gradient(135deg, #2d2d2d 0%, #3d3d3d 100%);
+            color: #e0e0e0;
+        }
+
+        body.dark-mode #quick-filters {
+            background: #2d2d2d;
+        }
+
+        body.dark-mode .filter-btn {
+            background: #2d2d2d;
+            color: #e0e0e0;
+            border-color: #444;
+        }
+
+        body.dark-mode .notification {
+            background: #2d2d2d;
+            color: #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- Header Bar -->
+    <div id="header">
+        <div class="logo-container">
+            <div class="logo">🏙️</div>
+            <h1>Smart City Dashboard</h1>
+        </div>
+        <div class="header-actions">
+            <div id="current-city-badge"></div>
+            <button id="search-btn" class="header-btn" title="Search (Ctrl+K)">
+                <span>🔍</span>
+            </button>
+            <button id="stats-btn" class="header-btn" title="Statistics">
+                <span>📊</span>
+            </button>
+            <button id="dark-mode-btn" class="header-btn" title="Toggle Dark Mode">
+                <span>🌙</span>
+            </button>
+            <button id="help-btn" class="header-btn" title="Help & Shortcuts">
+                <span>❓</span>
+            </button>
+            <button id="city-selector-btn">
+                <span>📍</span>
+                <span>Select City</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- City Grid Modal -->
+    <div id="city-grid-modal">
+        <div class="city-grid-container">
+            <div class="city-grid-header">
+                <h2>Select a City</h2>
+                <button class="close-modal" id="close-city-modal">×</button>
+            </div>
+            <div class="city-grid" id="city-grid">
+                <!-- Cities will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Modal -->
+    <div id="search-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔍 Search</h2>
+                <button class="close-modal" id="close-search">×</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="search-input" placeholder="Search buses, bins, sensors..." autocomplete="off">
+                <div id="search-results"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Panel -->
+    <div id="stats-panel" class="side-panel">
+        <div class="panel-header">
+            <h2>📊 Statistics</h2>
+            <button class="close-panel-btn" id="close-stats">×</button>
+        </div>
+        <div class="panel-body">
+            <div class="stat-card">
+                <div class="stat-icon">🚌</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-buses">0</div>
+                    <div class="stat-label">Total Buses</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🗑️</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-bins">0</div>
+                    <div class="stat-label">Full Bins</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💨</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-sensors">0</div>
+                    <div class="stat-label">Active Sensors</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🏙️</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-cities">0</div>
+                    <div class="stat-label">Cities Monitored</div>
+                </div>
+            </div>
+            <div class="stat-card highlight">
+                <div class="stat-icon">⚠️</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-alerts">0</div>
+                    <div class="stat-label">Active Alerts</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📈</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="stat-avg-aqi">--</div>
+                    <div class="stat-label">Avg AQI</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h2>❓ Help & Keyboard Shortcuts</h2>
+                <button class="close-modal" id="close-help">×</button>
+            </div>
+            <div class="modal-body">
+                <h3>Keyboard Shortcuts</h3>
+                <div class="shortcut-list">
+                    <div class="shortcut-item">
+                        <kbd>Ctrl</kbd> + <kbd>K</kbd> - Open Search
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>Ctrl</kbd> + <kbd>D</kbd> - Toggle Dark Mode
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>Ctrl</kbd> + <kbd>S</kbd> - Show Statistics
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>Esc</kbd> - Close Modals/Panels
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>?</kbd> - Show Help
+                    </div>
+                </div>
+                <h3>Features</h3>
+                <ul class="feature-list">
+                    <li>📍 Click "Select City" to filter by city</li>
+                    <li>🗺️ Click markers on map to view details</li>
+                    <li>🔍 Use search to find specific items</li>
+                    <li>📊 View statistics and metrics</li>
+                    <li>🌙 Toggle dark mode for better viewing</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Filters -->
+    <div id="quick-filters">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="buses">🚌 Buses</button>
+        <button class="filter-btn" data-filter="bins">🗑️ Bins</button>
+        <button class="filter-btn" data-filter="sensors">💨 Sensors</button>
+    </div>
+
+    <!-- Notifications Container -->
+    <div id="notifications-container"></div>
+
+    <!-- Status Bar -->
+    <div id="status-bar">
+        <div id="status-indicators">
+            <div class="status-item">
+                <span class="status-badge"></span>
+                <span id="bus-count">Loading buses...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-badge"></span>
+                <span id="bin-count">Loading bins...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-badge"></span>
+                <span id="sensor-count">Loading sensors...</span>
+            </div>
+        </div>
+        <div id="status-actions">
+            <button id="refresh-btn" class="action-btn" title="Refresh Data">
+                <span>🔄</span> Refresh
+            </button>
+            <button id="export-btn" class="action-btn" title="Export Data">
+                <span>📥</span> Export
+            </button>
+            <div id="last-update">Last updated: <span id="update-time">--</span></div>
+        </div>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map-container">
+        <div id="map"></div>
+
+        <!-- Detail Panel -->
+        <div id="detail-panel">
+            <span id="close-panel" title="Close">×</span> 
+            <h3 id="panel-title">Item Details</h3>
+            <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;">
+            <div id="panel-loader" class="loader"></div>
+            <div id="panel-content"></div>
+            <div id="graph-container" style="display: none;">
+                <h4 style="margin-bottom: 1rem; color: #666; font-size: 0.95rem;">5-Day AQI History</h4>
+                <canvas id="historyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+     crossorigin=""></script>
+
+    <!-- Main JavaScript -->
+    <script>
+        // Global Variables
+        let currentCitySlug = "";
+        let currentCityName = "";
+        let allCitiesData = [];
+        let currentChart = null;
+        let updateInterval = null;
+
+        // Map Setup
+        const map = L.map('map').setView([28.6139, 77.2090], 5);
+        const streetMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        });
+        streetMap.addTo(map);
+
+        // Custom Icons
+        const binIcon = L.icon({
+            iconUrl: 'https://cdn-icons-png.flaticon.com/128/9392/9392762.png',
+            iconSize: [36, 36],
+            iconAnchor: [18, 36],
+            popupAnchor: [0, -36]
+        });
+
+        const busIcon = L.icon({
+            iconUrl: 'https://cdn-icons-png.flaticon.com/128/1168/1168019.png',
+            iconSize: [36, 36],
+            iconAnchor: [18, 36],
+            popupAnchor: [0, -36]
+        });
+        
+        // Layer Groups
+        const busLayer = L.layerGroup().addTo(map);
+        const binLayer = L.layerGroup().addTo(map);
+        const sensorLayer = L.layerGroup().addTo(map);
+
+        // Layer Control
+        const baseMaps = { "Street Map": streetMap };
+        const overlayMaps = {
+            "🚌 Buses": busLayer,
+            "🗑️ Full Bins": binLayer,
+            "💨 Air Quality Sensors": sensorLayer
+        };
+        L.control.layers(baseMaps, overlayMaps, { position: 'topleft' }).addTo(map);
+
+        // DOM Elements
+        const panel = document.getElementById('detail-panel');
+        const panelTitle = document.getElementById('panel-title');
+        const panelContent = document.getElementById('panel-content');
+        const closeButton = document.getElementById('close-panel');
+        const loader = document.getElementById('panel-loader');
+        const graphContainer = document.getElementById('graph-container');
+        const chartCanvas = document.getElementById('historyChart');
+        const busCountEl = document.getElementById('bus-count');
+        const binCountEl = document.getElementById('bin-count');
+        const sensorCountEl = document.getElementById('sensor-count');
+        const updateTimeEl = document.getElementById('update-time');
+        const citySelectorBtn = document.getElementById('city-selector-btn');
+        const cityGridModal = document.getElementById('city-grid-modal');
+        const cityGrid = document.getElementById('city-grid');
+        const closeCityModal = document.getElementById('close-city-modal');
+        const currentCityBadge = document.getElementById('current-city-badge');
+        
+        // New Feature Elements
+        const searchBtn = document.getElementById('search-btn');
+        const searchModal = document.getElementById('search-modal');
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+        const closeSearch = document.getElementById('close-search');
+        const statsBtn = document.getElementById('stats-btn');
+        const statsPanel = document.getElementById('stats-panel');
+        const closeStats = document.getElementById('close-stats');
+        const darkModeBtn = document.getElementById('dark-mode-btn');
+        const helpBtn = document.getElementById('help-btn');
+        const helpModal = document.getElementById('help-modal');
+        const closeHelp = document.getElementById('close-help');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const quickFilters = document.querySelectorAll('.filter-btn');
+        const notificationsContainer = document.getElementById('notifications-container');
+        
+        // Data storage for search
+        let allData = { buses: [], bins: [], sensors: [] };
+        let currentFilter = 'all';
+
+        // City Selector Modal
+        citySelectorBtn.onclick = () => {
+            cityGridModal.classList.add('show');
+        };
+
+        closeCityModal.onclick = () => {
+            cityGridModal.classList.remove('show');
+        };
+
+        cityGridModal.onclick = (e) => {
+            if (e.target === cityGridModal) {
+                cityGridModal.classList.remove('show');
+            }
+        };
+
+        // Event Listeners
+        closeButton.onclick = () => {
+            panel.style.display = 'none';
+            graphContainer.style.display = 'none';
+            if (currentChart) {
+                currentChart.destroy();
+                currentChart = null;
+            }
+        };
+
+        function selectCity(citySlug, cityName) {
+            currentCitySlug = citySlug;
+            currentCityName = cityName;
+            
+            // Update UI
+            if (citySlug) {
+                citySelectorBtn.innerHTML = `<span>📍</span> <span>${cityName}</span>`;
+                citySelectorBtn.classList.add('active');
+                currentCityBadge.textContent = `Viewing: ${cityName}`;
+                currentCityBadge.classList.add('show');
+                
+                // Update city cards
+                document.querySelectorAll('.city-card').forEach(card => {
+                    card.classList.remove('active');
+                    if (card.dataset.slug === citySlug) {
+                        card.classList.add('active');
+                    }
+                });
+            } else {
+                citySelectorBtn.innerHTML = `<span>📍</span> <span>Select City</span>`;
+                citySelectorBtn.classList.remove('active');
+                currentCityBadge.classList.remove('show');
+                
+                document.querySelectorAll('.city-card').forEach(card => {
+                    card.classList.remove('active');
+                    if (card.dataset.slug === '') {
+                        card.classList.add('active');
+                    }
+                });
+            }
+            
+            // Pan map
+            if (citySlug) {
+                const city = allCitiesData.find(c => c.slug === citySlug);
+                if (city) {
+                    map.setView([city.latitude, city.longitude], 12);
+                }
+            } else {
+                map.setView([28.6139, 77.2090], 5);
+            }
+
+            // Close modal and fetch data
+            cityGridModal.classList.remove('show');
+            fetchAllData();
+        }
+
+        // Helper Functions
+        function getSensorColor(aqi) {
+            if (aqi <= 50) return { color: '#4caf50', class: 'aqi-good', label: 'Good' };
+            if (aqi <= 100) return { color: '#ffc107', class: 'aqi-moderate', label: 'Moderate' };
+            if (aqi <= 200) return { color: '#ff9800', class: 'aqi-unhealthy', label: 'Unhealthy' };
+            if (aqi <= 300) return { color: '#f44336', class: 'aqi-very-unhealthy', label: 'Very Unhealthy' };
+            return { color: '#9c27b0', class: 'aqi-hazardous', label: 'Hazardous' };
+        }
+
+        function getFillLevelClass(level) {
+            if (level >= 80) return 'fill-high';
+            if (level >= 50) return 'fill-medium';
+            return 'fill-low';
+        }
+
+        function formatTime(date) {
+            return new Date(date).toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        function updateLastUpdateTime() {
+            updateTimeEl.textContent = formatTime(new Date());
+        }
+
+        function drawHistoryGraph(historyData) {
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            const labels = historyData.map(d => {
+                const date = new Date(d.timestamp);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            const dataPoints = historyData.map(d => d.aqi_value);
+            const aqiInfo = getSensorColor(Math.max(...dataPoints));
+
+            currentChart = new Chart(chartCanvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'AQI Value',
+                        data: dataPoints,
+                        borderColor: aqiInfo.color,
+                        backgroundColor: aqiInfo.color + '20',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'AQI Value'
+                            }
+                        }
+                    }
+                }
+            });
+            graphContainer.style.display = 'block';
+        }
+
+        // Detail Panel Logic
+        async function showDetailPanel(type, id) {
+            panel.style.display = 'block';
+            panelContent.style.display = 'none';
+            loader.style.display = 'block';
+            graphContainer.style.display = 'none';
+            
+            let apiUrl = '';
+            if (type === 'bus') apiUrl = `/api/buses/${id}/`;
+            else if (type === 'bin') apiUrl = `/api/bins/${id}/`;
+            else if (type === 'sensor') apiUrl = `/api/sensors/${id}/`;
+            else return;
+
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const result = await response.json();
+                
+                if (!result.success) {
+                    throw new Error(result.error || 'Failed to load data');
+                }
+                
+                const data = result.data;
+
+                if (type === 'bus') {
+                    panelTitle.innerHTML = `<span>🚌</span> <span>Bus: ${data.vehicle_id}</span>`;
+                    panelContent.innerHTML = `
+                        <p><strong>Route:</strong> ${data.route_name || 'N/A'}</p>
+                        <p><strong>City:</strong> ${data.city_name || 'N/A'}</p>
+                        <p><strong>Location:</strong> ${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}</p>
+                    `;
+                } else if (type === 'bin') {
+                    const fillClass = getFillLevelClass(data.fill_level);
+                    panelTitle.innerHTML = `<span>🗑️</span> <span>Bin: ${data.bin_id}</span>`;
+                    panelContent.innerHTML = `
+                        <p><strong>Location:</strong> ${data.location_name || 'N/A'}</p>
+                        <p><strong>City:</strong> ${data.city_name || 'N/A'}</p>
+                        <p><strong>Fill Level:</strong> 
+                            <span class="fill-level ${fillClass}">${data.fill_level}%</span>
+                        </p>
+                        <p><strong>Coordinates:</strong> ${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}</p>
+                        <p><strong>Last Updated:</strong> ${data.last_updated ? new Date(data.last_updated).toLocaleString() : 'N/A'}</p>
+                    `;
+                } else if (type === 'sensor') {
+                    const aqiInfo = getSensorColor(data.aqi_value);
+                    panelTitle.innerHTML = `<span>💨</span> <span>Sensor: ${data.sensor_id}</span>`;
+                    panelContent.innerHTML = `
+                        <p><strong>Location:</strong> ${data.location_name || 'N/A'}</p>
+                        <p><strong>City:</strong> ${data.city_name || 'N/A'}</p>
+                        <p><strong>Current AQI:</strong> 
+                            <strong class="${aqiInfo.class}" style="font-size: 1.1em;">${data.aqi_value}</strong>
+                            <span class="${aqiInfo.class}"> (${aqiInfo.label})</span>
+                        </p>
+                        <p><strong>Coordinates:</strong> ${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)}</p>
+                        <p><strong>Last Updated:</strong> ${data.last_updated ? new Date(data.last_updated).toLocaleString() : 'N/A'}</p>
+                    `;
+                    
+                    // Fetch history
+                    try {
+                        const historyResponse = await fetch(`/api/sensors/${id}/history/`);
+                        if (historyResponse.ok) {
+                            const historyResult = await historyResponse.json();
+                            const historyData = historyResult.success ? historyResult.data : [];
+                            if (historyData.length > 0) {
+                                drawHistoryGraph(historyData);
+                            }
+                        }
+                    } catch (err) {
+                        console.warn('Could not load history:', err);
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching details:', error);
+                panelTitle.innerHTML = '<span>❌</span> <span>Error</span>';
+                panelContent.innerHTML = `
+                    <div class="error-message">
+                        <strong>Error:</strong> Could not load details. Please try again later.
+                    </div>
+                `;
+            }
+            
+            loader.style.display = 'none';
+            panelContent.style.display = 'block';
+        }
+
+        function getApiUrl(baseUrl) {
+            if (currentCitySlug) {
+                const separator = baseUrl.includes('?') ? '&' : '?';
+                return `${baseUrl}${separator}city=${currentCitySlug}`;
+            }
+            return baseUrl;
+        }
+
+        // API Fetch Functions
+        async function fetchBusData() {
+            try {
+                const response = await fetch(getApiUrl('/api/buses/'));
+                if (!response.ok) throw new Error('Failed to fetch buses');
+                const result = await response.json();
+                const data = result.success ? result.data : [];
+                
+                busLayer.clearLayers();
+                
+                data.forEach(bus => {
+                    const marker = L.marker([bus.latitude, bus.longitude], { icon: busIcon });
+                    marker.bindPopup(`<strong>Bus ${bus.vehicle_id}</strong><br>Route: ${bus.route_name || 'N/A'}`);
+                    marker.on('click', () => showDetailPanel('bus', bus.vehicle_id));
+                    busLayer.addLayer(marker);
+                });
+                
+                busCountEl.textContent = `${data.length} bus${data.length !== 1 ? 'es' : ''} active`;
+                return data.length;
+            } catch (error) {
+                console.error('Error fetching bus data:', error);
+                busCountEl.textContent = 'Error loading buses';
+                return 0;
+            }
+        }
+
+        async function fetchBinData() {
+            try {
+                const response = await fetch(getApiUrl('/api/bins/'));
+                if (!response.ok) throw new Error('Failed to fetch bins');
+                const result = await response.json();
+                const data = result.success ? result.data : [];
+                
+                binLayer.clearLayers();
+                
+                data.forEach(bin => {
+                    const marker = L.marker([bin.latitude, bin.longitude], { icon: binIcon });
+                    marker.bindPopup(`<strong>Bin ${bin.bin_id}</strong><br>Fill: ${bin.fill_level}%`);
+                    marker.on('click', () => showDetailPanel('bin', bin.bin_id));
+                    binLayer.addLayer(marker);
+                });
+                
+                binCountEl.textContent = `${data.length} full bin${data.length !== 1 ? 's' : ''}`;
+                return data.length;
+            } catch (error) {
+                console.error('Error fetching bin data:', error);
+                binCountEl.textContent = 'Error loading bins';
+                return 0;
+            }
+        }
+
+        async function fetchSensorData() {
+            try {
+                const response = await fetch(getApiUrl('/api/sensors/'));
+                if (!response.ok) throw new Error('Failed to fetch sensors');
+                const result = await response.json();
+                const data = result.success ? result.data : [];
+                
+                sensorLayer.clearLayers();
+                
+                data.forEach(sensor => {
+                    const aqiInfo = getSensorColor(sensor.aqi_value);
+                    const circle = L.circle([sensor.latitude, sensor.longitude], {
+                        color: aqiInfo.color,
+                        fillColor: aqiInfo.color,
+                        fillOpacity: 0.4,
+                        radius: 300,
+                        weight: 2
+                    });
+                    circle.bindPopup(`<strong>${sensor.sensor_id}</strong><br>AQI: ${sensor.aqi_value} (${aqiInfo.label})`);
+                    circle.on('click', () => showDetailPanel('sensor', sensor.sensor_id));
+                    sensorLayer.addLayer(circle);
+                });
+                
+                sensorCountEl.textContent = `${data.length} sensor${data.length !== 1 ? 's' : ''} active`;
+                return data.length;
+            } catch (error) {
+                console.error('Error fetching sensor data:', error);
+                sensorCountEl.textContent = 'Error loading sensors';
+                return 0;
+            }
+        }
+
+        async function loadCities() {
+            try {
+                const response = await fetch('/api/cities/');
+                if (!response.ok) throw new Error('Failed to fetch cities');
+                const result = await response.json();
+                allCitiesData = result.success ? result.data : [];
+                
+                // Create city grid
+                cityGrid.innerHTML = '';
+                
+                // Add "All Cities" option
+                const allCitiesCard = document.createElement('div');
+                allCitiesCard.className = 'city-card all-cities active';
+                allCitiesCard.dataset.slug = '';
+                allCitiesCard.innerHTML = `
+                    <h3>🌍 All Cities</h3>
+                    <p>View all data</p>
+                `;
+                allCitiesCard.onclick = () => selectCity('', 'All Cities');
+                cityGrid.appendChild(allCitiesCard);
+                
+                // Add individual cities
+                allCitiesData.forEach(city => {
+                    const cityCard = document.createElement('div');
+                    cityCard.className = 'city-card';
+                    cityCard.dataset.slug = city.slug;
+                    cityCard.innerHTML = `
+                        <h3>${city.name}</h3>
+                        <p>View city data</p>
+                    `;
+                    cityCard.onclick = () => selectCity(city.slug, city.name);
+                    cityGrid.appendChild(cityCard);
+                });
+            } catch (error) {
+                console.error('Error fetching city list:', error);
+            }
+        }
+
+        async function fetchAllData() {
+            await Promise.all([
+                fetchBusData(),
+                fetchBinData(),
+                fetchSensorData()
+            ]);
+            updateLastUpdateTime();
+        }
+        
+        // Initialize
+        (async function init() {
+            await loadCities();
+            await fetchAllData();
+            
+            // Auto-refresh every 30 seconds
+            updateInterval = setInterval(fetchAllData, 30000);
+        })();
+
+        // Search Functionality
+        searchBtn.onclick = () => {
+            searchModal.classList.add('show');
+            searchInput.focus();
+        };
+        
+        closeSearch.onclick = () => {
+            searchModal.classList.remove('show');
+            searchInput.value = '';
+            searchResults.innerHTML = '';
+        };
+        
+        searchInput.oninput = (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            if (query.length < 2) {
+                searchResults.innerHTML = '';
+                return;
+            }
+            
+            const results = [];
+            
+            // Search buses
+            allData.buses.forEach(bus => {
+                if (bus.vehicle_id.toLowerCase().includes(query) || 
+                    bus.route_name.toLowerCase().includes(query) ||
+                    (bus.city_name && bus.city_name.toLowerCase().includes(query))) {
+                    results.push({ type: 'bus', data: bus, icon: '🚌' });
+                }
+            });
+            
+            // Search bins
+            allData.bins.forEach(bin => {
+                if (bin.bin_id.toLowerCase().includes(query) || 
+                    bin.location_name.toLowerCase().includes(query) ||
+                    (bin.city_name && bin.city_name.toLowerCase().includes(query))) {
+                    results.push({ type: 'bin', data: bin, icon: '🗑️' });
+                }
+            });
+            
+            // Search sensors
+            allData.sensors.forEach(sensor => {
+                if (sensor.sensor_id.toLowerCase().includes(query) || 
+                    sensor.location_name.toLowerCase().includes(query) ||
+                    (sensor.city_name && sensor.city_name.toLowerCase().includes(query))) {
+                    results.push({ type: 'sensor', data: sensor, icon: '💨' });
+                }
+            });
+            
+            // Display results
+            if (results.length === 0) {
+                searchResults.innerHTML = '<div style="padding: 1rem; text-align: center; color: #999;">No results found</div>';
+            } else {
+                searchResults.innerHTML = results.slice(0, 10).map(result => `
+                    <div class="search-result-item" onclick="handleSearchResult('${result.type}', '${result.data[result.type === 'bus' ? 'vehicle_id' : result.type === 'bin' ? 'bin_id' : 'sensor_id']}')">
+                        <strong>${result.icon} ${result.data[result.type === 'bus' ? 'vehicle_id' : result.type === 'bin' ? 'bin_id' : 'sensor_id']}</strong><br>
+                        <small>${result.data.location_name || result.data.route_name || 'N/A'} - ${result.data.city_name || 'N/A'}</small>
+                    </div>
+                `).join('');
+            }
+        };
+        
+        function handleSearchResult(type, id) {
+            searchModal.classList.remove('show');
+            showDetailPanel(type, id);
+            // Pan to location
+            const item = allData[type + 's'].find(item => 
+                item[type === 'bus' ? 'vehicle_id' : type === 'bin' ? 'bin_id' : 'sensor_id'] === id
+            );
+            if (item) {
+                map.setView([item.latitude, item.longitude], 15);
+            }
+        }
+        
+        // Statistics Panel
+        statsBtn.onclick = () => {
+            statsPanel.classList.toggle('show');
+            updateStatistics();
+        };
+        
+        closeStats.onclick = () => {
+            statsPanel.classList.remove('show');
+        };
+        
+        function updateStatistics() {
+            document.getElementById('stat-buses').textContent = allData.buses.length;
+            document.getElementById('stat-bins').textContent = allData.bins.length;
+            document.getElementById('stat-sensors').textContent = allData.sensors.length;
+            document.getElementById('stat-cities').textContent = allCitiesData.length;
+            
+            // Calculate alerts (bins > 90% or AQI > 200)
+            const alerts = allData.bins.filter(b => b.fill_level > 90).length +
+                          allData.sensors.filter(s => s.aqi_value > 200).length;
+            document.getElementById('stat-alerts').textContent = alerts;
+            
+            // Calculate average AQI
+            if (allData.sensors.length > 0) {
+                const avgAQI = Math.round(
+                    allData.sensors.reduce((sum, s) => sum + s.aqi_value, 0) / allData.sensors.length
+                );
+                document.getElementById('stat-avg-aqi').textContent = avgAQI;
+            }
+        }
+        
+        // Dark Mode
+        const isDarkMode = localStorage.getItem('darkMode') === 'true';
+        if (isDarkMode) {
+            document.body.classList.add('dark-mode');
+            darkModeBtn.textContent = '☀️';
+        }
+        
+        darkModeBtn.onclick = () => {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            darkModeBtn.textContent = isDark ? '☀️' : '🌙';
+        };
+        
+        // Help Modal
+        helpBtn.onclick = () => {
+            helpModal.classList.add('show');
+        };
+        
+        closeHelp.onclick = () => {
+            helpModal.classList.remove('show');
+        };
+        
+        // Refresh Button
+        refreshBtn.onclick = () => {
+            showNotification('Refreshing data...', 'success');
+            fetchAllData();
+        };
+        
+        // Export Button
+        exportBtn.onclick = () => {
+            const data = {
+                city: currentCityName || 'All Cities',
+                timestamp: new Date().toISOString(),
+                buses: allData.buses,
+                bins: allData.bins,
+                sensors: allData.sensors
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `smart-city-data-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showNotification('Data exported successfully!', 'success');
+        };
+        
+        // Quick Filters
+        quickFilters.forEach(btn => {
+            btn.onclick = () => {
+                quickFilters.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                
+                if (currentFilter === 'all') {
+                    busLayer.addTo(map);
+                    binLayer.addTo(map);
+                    sensorLayer.addTo(map);
+                } else if (currentFilter === 'buses') {
+                    busLayer.addTo(map);
+                    binLayer.remove();
+                    sensorLayer.remove();
+                } else if (currentFilter === 'bins') {
+                    busLayer.remove();
+                    binLayer.addTo(map);
+                    sensorLayer.remove();
+                } else if (currentFilter === 'sensors') {
+                    busLayer.remove();
+                    binLayer.remove();
+                    sensorLayer.addTo(map);
+                }
+            };
+        });
+        
+        // Notification System
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>${message}</span>
+                    <button onclick="this.parentElement.parentElement.remove()" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; opacity: 0.7;">×</button>
+                </div>
+            `;
+            notificationsContainer.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideInRight 0.3s ease reverse';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+        
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'k') {
+                    e.preventDefault();
+                    searchModal.classList.add('show');
+                    searchInput.focus();
+                } else if (e.key === 'd') {
+                    e.preventDefault();
+                    darkModeBtn.click();
+                } else if (e.key === 's') {
+                    e.preventDefault();
+                    statsPanel.classList.toggle('show');
+                    if (statsPanel.classList.contains('show')) {
+                        updateStatistics();
+                    }
+                }
+            } else if (e.key === 'Escape') {
+                searchModal.classList.remove('show');
+                helpModal.classList.remove('show');
+                cityGridModal.classList.remove('show');
+                statsPanel.classList.remove('show');
+                panel.style.display = 'none';
+            } else if (e.key === '?') {
+                helpModal.classList.add('show');
+            }
+        });
+        
+        // Wrap fetch functions to store data
+        const originalFetchBusData = fetchBusData;
+        const originalFetchBinData = fetchBinData;
+        const originalFetchSensorData = fetchSensorData;
+        
+        fetchBusData = async function() {
+            const count = await originalFetchBusData();
+            const response = await fetch(getApiUrl('/api/buses/'));
+            if (response.ok) {
+                const result = await response.json();
+                allData.buses = result.success ? result.data : [];
+            }
+            return count;
+        };
+        
+        fetchBinData = async function() {
+            const count = await originalFetchBinData();
+            const response = await fetch(getApiUrl('/api/bins/'));
+            if (response.ok) {
+                const result = await response.json();
+                allData.bins = result.success ? result.data : [];
+            }
+            return count;
+        };
+        
+        fetchSensorData = async function() {
+            const count = await originalFetchSensorData();
+            const response = await fetch(getApiUrl('/api/sensors/'));
+            if (response.ok) {
+                const result = await response.json();
+                allData.sensors = result.success ? result.data : [];
+            }
+            return count;
+        };
+        
+        // Close modals on outside click
+        [searchModal, helpModal, cityGridModal].forEach(modal => {
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('show');
+                }
+            };
+        });
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+        });
+        
+        // Show welcome notification
+        setTimeout(() => {
+            showNotification('Welcome to Smart City Dashboard! Press ? for help.', 'success');
+        }, 1000);
+    </script>
+
+</body>
+</html>
